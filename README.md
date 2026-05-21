@@ -16,28 +16,6 @@ Input (question + response)
 
 Step 5 constructs an Element Graph per sentence and applies complexity-aware verification. If the graph diameter ≤ δ and is connected, the sentence is verified directly; otherwise, element-based verification is applied.
 
-## Project Structure
-
-```
-├── src/                  # Core modules
-│   ├── workflow.py       # Main pipeline entry point
-│   ├── graph_guided_verification.py  # complexity-aware verification
-│   ├── graph_analysis.py
-│   ├── verification.py / direct_verification.py
-│   ├── coreference.py / relation_extraction.py / sentence_sep.py
-│   ├── get_evidence_v2.py / serpersearch.py / submodular.py
-│   └── API.py / utils.py / get_all_prompt.py
-├── prompts/              # LLM prompt templates
-├── benchmarks/           # Evaluation datasets
-│   ├── fastfact-sent/    # FaStfact-Sent (380 samples)
-│   ├── adj/              # Adjective hallucination benchmark
-│   └── materials/        # Catalyst / materials science benchmark
-├── results/              # Pre-computed ElementCheck outputs
-├── vllm_backend/         # BGE-M3 embedding service launcher
-├── evaluate.py           # Unified evaluation script
-├── run_elementcheck.sh   # Main run script
-└── requirements.txt
-```
 
 ## Quick Start
 
