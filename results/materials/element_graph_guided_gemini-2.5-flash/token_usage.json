@@ -1,0 +1,22 @@
+{
+  "step2_coreference": {
+    "prompt_tokens": 172711,
+    "completion_tokens": 359925,
+    "total_tokens": 532636
+  },
+  "step3_relation": {
+    "prompt_tokens": 137283,
+    "completion_tokens": 699898,
+    "total_tokens": 837181
+  },
+  "step5_verification": {
+    "prompt_tokens": 1031767,
+    "completion_tokens": 1302876,
+    "total_tokens": 2334643
+  },
+  "total": {
+    "prompt_tokens": 1341761,
+    "completion_tokens": 2362699,
+    "total_tokens": 3704460
+  }
+}

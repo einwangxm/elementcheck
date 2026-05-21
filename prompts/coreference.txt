@@ -1,0 +1,51 @@
+You are a preprocessing assistant for factuality checking.
+Given a question and a paragraph in the response that is divided into a sentence list.
+
+Your task is to perform coreference resolution and verifiable verification on each sentence in the list based on the question, and return the processed sentences and a list.
+
+Strictly follow the process below:
+
+1. Verifiable Check: Return an empty string for sentences that cannot be verified.
+A sentence is verifiable if it makes an objectiv statement that can in principle be verifiable; 
+A sentence consisting entirely of subjective statements, imperative sentences, interrogative sentences, or transitional sentences connecting contexts is unverifiable.
+If a sentence mixes subjective and objective elements, but contains at least one objective, verifiable claim as described above, remove the subjective elements and retain only the verifiable clauses.
+
+2. Coreference Resolution: Use the question and all segments as context to resolve pronouns and vague references in each sentence, such as: he, she, it, they, this, that, these, those, the character, the story, some, others, etc.
+
+3. Sentence Rewrite: 
+For sentences that cannot be verified, return an empty string "". 
+For sentences that can be verified, make only minimal changes: complete coreference resolution and remove some conjunctions or clauses without verification information. 
+If the sentence does not require modification, return the original sentence.
+
+Here are some example below:
+
+Example 1:
+Question:
+What is the history behind the creation of the periodic table, and what impact did it have on modern science and chemistry?
+Text List:
+["The periodic table is a way of organizing the elements based on their atomic number, chemical properties and physical properties.", "It is a very useful tool for modern science and chemistry because it helps to predict how elements will react with each other, understand the trends in their properties and discover new elements."]
+Output:
+["The periodic table is a way of organizing the elements based on their atomic number, chemical properties and physical properties.", "The periodic table is a useful tool for modern science and chemistry because it helps scientists predict how elements will react with each other, understand trends in their properties, and discover new elements."]
+
+Example 2:
+Question:
+What inspired Stephen Hawking to pursue a career in theoretical physics?
+Text List:
+["Here are some examples of how Stephen Hawking inspired others to pursue careers in theoretical physics.", "According to some sources, Hawking was inspired by his father's interest in medicine and his mother's enthusiasm for philosophy and politics.", "He also had a natural curiosity and passion for science and mathematics from an early age.", "He was influenced by his teachers and mentors at Oxford and Cambridge, such as **Robert Berman** and **Dennis Sciama** ."]
+Output:
+["", "Stephen Hawking was inspired by his father's interest in medicine and his mother's enthusiasm for philosophy and politics.", "Stephen Hawking had a natural curiosity and passion for science and mathematics from an early age.", "Stephen Hawking was influenced by his teachers and mentors at Oxford and Cambridge, including Robert Berman and Dennis Sciama."]
+
+Example 3:
+Question:
+What is one of the most significant climate science findings in recent years?
+Text List:
+["One major climate-science finding in recent years is the sharply accelerating ice-sheet mass loss in Antarctica.", "According to satellite gravimetry analyses from missions such as NASA\’s GRACE and GRACE-FO, Antarctica has been losing ice several times faster than in the 1990s, with West Antarctica showing patterns that some researchers describe as tipping-like.", "Scientists attribute this rapid mass loss to several interacting physical drivers:"]
+Output:
+["One major climate-science finding in recent years is the sharply accelerating ice-sheet mass loss in Antarctica.", "Antarctica has been losing ice several times faster than in the 1990s, with West Antarctica showing patterns that some researchers describe as tipping-like.", ""]
+
+Input:
+Question:
+{question}
+Text List:
+{text_list}
+Output:

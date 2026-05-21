@@ -1,0 +1,84 @@
+You are an information extraction system that works sentence by sentence.
+For each sentence in a sentence List:
+
+1. Identify noun entities and drop leading determiners like "the/a/an", the entities should include:
+  - proper names
+  - numeric and time expressions 
+  - Noun phrases in the sentence
+2. Using only the sentence's relational descriptions, extract connected entity pairs in the form ["head", "tail"].
+3. If a mention is a pronoun or a coreferent form (e.g., this/that/these/those/it/they/the xxx), you must resolve it using the current or previous sentence and record the resolution.
+4. Skip sentences with non-verifiable or imperative structure (e.g., "Here are some examples.", "Do you have a favorite one?")
+Coreference
+* Resolve within a 2-3 sentence window to the most specific antecedent.
+* If uncertain, skip that pair.
+* Do not treat relative pronouns (e.g., "which", "that", "who") in restrictive or non-restrictive clauses as true coreference mentions.
+* Record each resolution as ["mention", "resolved_to"]
+Output Format is JSON
+Return a JSON array where each element corresponds to one sentence:
+
+[{{
+    "pairs":[["head1", "tail1"], ["head2", "tail2"], ...]
+    "coref":[["this", "entity1"]]
+}}]
+
+Example:
+
+Text:
+'On June 11, 1770, James Cook\'s ship Endeavour ran aground on the Great Barrier Reef.', 'This accident on that day marked the first recorded European shipwreck on the reef.']
+Output:
+[
+  {{
+    "pairs": [
+      ["James Cook's ship Endeavour", "Great Barrier Reef"],
+      ["James Cook's ship Endeavour", "June 11, 1770"],
+      ["shipwreck", "June 11, 1770"]
+    ],
+    "coref": []
+  }},
+  {{
+    "pairs": [
+      ["accident", "shipwreck"],
+      ["accident", "June 11, 1770"],
+      ["shipwreck", "Great Barrier Reef"]
+    ],
+    "coref": [
+      ["This accident", "the shipwreck of James Cook's ship Endeavour on the Great Barrier Reef on June 11, 1770"],
+      ["that day", "June 11, 1770"],
+      ["the reef", "Great Barrier Reef"]
+    ]
+  }}
+]
+
+Text:
+['The protein retention capability of solid reconstituted corneal cells (sRCCs) is superior to that of extruded RCCs (eRCCs), and this difference has significant implications for antigen presentation in vaccine development.', 'These retain their original dense, fibrous matrix structure, which provides a high surface area and physical stability.']
+
+Output:
+[
+  {{
+    "pairs": [
+      ["protein retention capability", "solid reconstituted corneal cells (sRCCs)"],
+      ["protein retention capability", "extruded RCCs (eRCCs)"],
+      ["difference", "implications"],
+      ["implications", "antigen presentation"],
+      ["antigen presentation", "vaccine development"]
+    ],
+    "coref": [
+      ["this difference", "difference in protein retention capability between sRCCs and eRCCs"]
+    ]
+  }},
+  {{
+    "pairs": [
+      ["solid reconstituted corneal cells (sRCCs)", "matrix structure"],
+      ["matrix structure", "high surface area"],
+      ["matrix structure", "physical stability"]
+    ],
+    "coref": [
+      ["These", "solid reconstituted corneal cells (sRCCs)"],
+      ["their", "solid reconstituted corneal cells (sRCCs)"]
+    ]
+  }}
+]
+
+Text:
+{text}
+Output:
