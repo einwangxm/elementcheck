@@ -22,8 +22,8 @@ MAX_WORKERS="${MAX_WORKERS:-20}"
 # Uncomment one of the following dataset configurations:
 
 # --- FastFact-Bench ---
-INPUT_FILE="${SCRIPT_DIR}/benchmarks/fastfact-bench/fastfact-bench_for_eval.jsonl"
-OUTPUT_DIR="${SCRIPT_DIR}/results/fastfact-bench/element_graph_guided_${MODEL}"
+INPUT_FILE="${SCRIPT_DIR}/benchmarks/fastfact-sent/fastfact-bench_for_eval.jsonl"
+OUTPUT_DIR="${SCRIPT_DIR}/results/fastfact-sent/element_graph_guided_${MODEL}"
 
 # --- Adj Benchmark ---
 # INPUT_FILE="${SCRIPT_DIR}/benchmarks/adj/adj_illusory_sentence_labels.jsonl"

@@ -29,7 +29,7 @@ Step 5 constructs an Element Graph per sentence and applies complexity-aware ver
 │   └── API.py / utils.py / get_all_prompt.py
 ├── prompts/              # LLM prompt templates
 ├── benchmarks/           # Evaluation datasets
-│   ├── fastfact-bench/   # FaStfact-Bench (400 samples)
+│   ├── fastfact-sent/    # FaStfact-Sent (400 samples)
 │   ├── adj/              # Adjective hallucination benchmark
 │   └── materials/        # Catalyst / materials science benchmark
 ├── results/              # Pre-computed ElementCheck outputs
@@ -70,8 +70,8 @@ Or call the workflow directly:
 
 ```bash
 python src/workflow.py \
-    --file benchmarks/fastfact-bench/fastfact-bench_for_eval.jsonl \
-    --output_dir results/fastfact-bench/my_run \
+    --file benchmarks/fastfact-sent/fastfact-bench_for_eval.jsonl \
+    --output_dir results/fastfact-sent/my_run \
     --model gpt-4o-mini \
     --base_url http://localhost:7777/v1 \
     --api_key $API_KEY \
@@ -91,7 +91,7 @@ python evaluate.py
 
 | Benchmark | Domain | Samples |
 |-----------|--------|---------|
-| FaStfact-Bench | General knowledge | 380 |
+| FaStfact-Sent | General knowledge | 400 |
 | Adj | Adjective hallucination | 69 |
 | Materials | Catalysis / materials science | 160 |
 

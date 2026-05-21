@@ -4,7 +4,7 @@ Unified evaluation: BAcc-2, BAcc-3, Coverage for three datasets x three methods.
 Datasets:
   1. bench_adj (adj_illusory_sentence_labels)
   2. bench_materials (selected_samples_opt_sentence_labels)
-  3. FaStfact-Bench (sentence_labels_3class)
+  3. FaStfact-Sent (sentence_labels_3class)
 
 Methods:
   - ElementCheck (step5_verification.jsonl) — sentence-level
@@ -48,11 +48,11 @@ DATASETS = {
             "ElementCheck": os.path.join(SCRIPT_DIR, "results/materials/element_graph_guided_gemini-2.5-flash/step5_verification.jsonl"),
         },
     },
-    "FaStfact-Bench": {
-        "gt": os.path.join(SCRIPT_DIR, "benchmarks/fastfact-bench/sentence_labels_3class.jsonl"),
+    "FaStfact-Sent": {
+        "gt": os.path.join(SCRIPT_DIR, "benchmarks/fastfact-sent/sentence_labels_3class.jsonl"),
         "gt_format": "sentence_with_claims",
         "predictions": {
-            "ElementCheck": os.path.join(SCRIPT_DIR, "results/fastfact-bench/element_graph_guided_gpt-4o-mini/step5_verification.jsonl"),
+            "ElementCheck": os.path.join(SCRIPT_DIR, "results/fastfact-sent/element_graph_guided_gpt-4o-mini/step5_verification.jsonl"),
         },
     },
 }
