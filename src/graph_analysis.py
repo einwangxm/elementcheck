@@ -5,7 +5,7 @@ Element Graph analysis module.
 
 Builds an undirected graph from entity pairs extracted by relation extraction,
 and provides topological metrics (diameter, connectivity) used by
-Graph-Guided Verification (Algorithm 1) to route sentences to Direct or
+Complexity-Aware Verification (Algorithm 1) to route sentences to Direct or
 Element-based verification.
 """
 

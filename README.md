@@ -1,6 +1,6 @@
 # ElementCheck
 
-Graph-guided element-level fact-checking pipeline. It decomposes LLM responses into fine-grained factual elements, builds an Element Graph, and routes verification through either direct or element-based strategies based on graph topology.
+Complexity-aware element-level fact-checking pipeline. It decomposes LLM responses into fine-grained factual elements, builds an Element Graph, and routes verification through either direct or element-based strategies based on graph topology.
 
 ## Pipeline
 
@@ -11,17 +11,17 @@ Input (question + response)
   ├── Step 2: Coreference Resolution      → step2_coref.jsonl
   ├── Step 3: Relation / Element Extraction → step3_relations.jsonl
   ├── Step 4: Evidence Retrieval (Serper + Jina + BM25) → step4_evidences.jsonl
-  └── Step 5: Graph-Guided Verification   → step5_verification.jsonl
+  └── Step 5: Complexity-Aware Verification → step5_verification.jsonl
 ```
 
-Step 5 constructs an Element Graph per sentence. If the graph diameter ≤ δ and is connected, the sentence is verified directly; otherwise, element-based verification is applied.
+Step 5 constructs an Element Graph per sentence and applies complexity-aware verification. If the graph diameter ≤ δ and is connected, the sentence is verified directly; otherwise, element-based verification is applied.
 
 ## Project Structure
 
 ```
 ├── src/                  # Core modules
 │   ├── workflow.py       # Main pipeline entry point
-│   ├── graph_guided_verification.py
+│   ├── graph_guided_verification.py  # complexity-aware verification
 │   ├── graph_analysis.py
 │   ├── verification.py / direct_verification.py
 │   ├── coreference.py / relation_extraction.py / sentence_sep.py
@@ -91,7 +91,7 @@ python evaluate.py
 
 | Benchmark | Domain | Samples |
 |-----------|--------|---------|
-| FaStfact-Bench | General knowledge | 400 |
+| FaStfact-Bench | General knowledge | 380 |
 | Adj | Adjective hallucination | 69 |
 | Materials | Catalysis / materials science | 160 |
 
@@ -101,7 +101,7 @@ python evaluate.py
 |-----------|---------|-------------|
 | `--model` | `gpt-4o-mini` | LLM model name |
 | `--base_url` | `http://localhost:7777/v1` | OpenAI-compatible API endpoint |
-| `--use_graph_guided` | `true` | Enable graph-guided routing |
+| `--use_graph_guided` | `true` | Enable complexity-aware verification |
 | `--diameter_threshold` | `3` | Element Graph diameter threshold (δ) |
 | `--retrieve_mode` | `claim` | Evidence retrieval mode: `claim`, `dual`, `jina` |
 | `--resume_from` | — | Resume from a checkpoint step |

@@ -38,7 +38,7 @@ OUTPUT_DIR="${SCRIPT_DIR}/results/fastfact-bench/element_graph_guided_${MODEL}"
 echo "Input:  ${INPUT_FILE}"
 echo "Output: ${OUTPUT_DIR}"
 echo "Model:  ${MODEL}"
-echo "Graph-Guided: ${USE_GRAPH_GUIDED} (delta=${DIAMETER_THRESHOLD})"
+echo "Complexity-Aware: ${USE_GRAPH_GUIDED} (delta=${DIAMETER_THRESHOLD})"
 echo ""
 
 python "${SCRIPT_DIR}/src/workflow.py" \

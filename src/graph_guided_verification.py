@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Graph-Guided Verification orchestrator (Algorithm 1).
+Complexity-Aware Verification orchestrator (Algorithm 1).
 
 Routes each sentence to either Direct Verification or Element-based
 Verification based on the topological complexity of its Element Graph,
@@ -25,7 +25,7 @@ VERDICT_NEI = "not_enough_evidence"
 
 
 class GraphGuidedVerifier:
-    """Orchestrates Algorithm 1: graph-guided sentence verification.
+    """Orchestrates Algorithm 1: complexity-aware sentence verification.
 
     Parameters
     ----------
@@ -63,7 +63,7 @@ class GraphGuidedVerifier:
         evidence: str,
         evidence_list: Optional[List] = None,
     ) -> Dict[str, Any]:
-        """Run Graph-Guided Verification on a single sentence.
+        """Run Complexity-Aware Verification on a single sentence.
 
         Returns a dict with keys: ``sentence``, ``method``, ``verdict``,
         ``verification``, ``reverify_info``, ``graph_info``.

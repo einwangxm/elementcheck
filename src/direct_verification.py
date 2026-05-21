@@ -6,7 +6,7 @@ Direct (sentence-level) verification module.
 Verifies a sentence as a whole against retrieved evidence, returning a
 ternary label: Support / Refute / Not Enough Evidence.
 
-Used by Graph-Guided Verification for "simple" Element Graphs
+Used by Complexity-Aware Verification for "simple" Element Graphs
 (low diameter AND connected) and for Re-Verify of reconstructed claims.
 """
 

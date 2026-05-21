@@ -117,7 +117,7 @@ class WorkflowConfig:
     sentence_model_device: str = field(default_factory=lambda: os.environ.get('SENTENCE_MODEL_DEVICE', 'cpu'))
     sentence_model_threshold: float = 0.2
     
-    # ----- Graph-Guided Verification 配置 -----
+    # ----- Complexity-Aware Verification 配置 -----
     diameter_threshold: int = 2
     use_graph_guided: bool = True
 
@@ -224,7 +224,7 @@ class Workflow:
         # ==================================================================
         self.verifier = Verifier(self.api_client)
 
-        # Graph-Guided Verification: routes sentences to Direct or
+        # Complexity-Aware Verification: routes sentences to Direct or
         # Element-based verification based on Element Graph topology.
         self._serper_search = SerperSearch(
             api_key=self.serper_api_key,
@@ -292,7 +292,7 @@ class Workflow:
         print(f"  Input:        {jsonl_file}")
         print(f"  Output dir:   {output_dir}")
         print(f"  Retrieve mode: {self.retrieve_mode}")
-        print(f"  Graph-Guided: {self.use_graph_guided} (delta={self.config.diameter_threshold})")
+        print(f"  Complexity-Aware: {self.use_graph_guided} (delta={self.config.diameter_threshold})")
         print(f"  Start from:   {start_step.value if start_step else 'Step 1 (beginning)'}")
         print(f"{'='*60}\n")
         
@@ -343,11 +343,11 @@ class Workflow:
         else:
             step4_results = self._load_checkpoint(checkpoint_files[ProcessingStep.EVIDENCE_RETRIEVAL])
         
-        # Step 5: 验证 (Graph-Guided or legacy Element-based)
+        # Step 5: 验证 (Complexity-Aware or legacy Element-based)
         if start_step == ProcessingStep.VERIFICATION:
             self.api_client.snapshot_and_reset_usage()
             if self.use_graph_guided:
-                print("[Step 5/5] Graph-Guided Verification...")
+                print("[Step 5/5] Complexity-Aware Verification...")
                 step5_results = self._batch_graph_guided_verification(step4_results)
             else:
                 print("[Step 5/5] Element-based Verification (legacy)...")
@@ -790,20 +790,20 @@ class Workflow:
         }
 
     # ==========================================================================
-    # Step 5 (Graph-Guided): Graph-Guided Verification
+    # Step 5: Complexity-Aware Verification
     # ==========================================================================
 
     def _batch_graph_guided_verification(
         self, items: List[Dict[str, Any]]
     ) -> List[Dict[str, Any]]:
-        """Flatten all relations across all items, run Graph-Guided Verification concurrently."""
+        """Flatten all relations across all items, run Complexity-Aware Verification concurrently."""
         all_tasks = []
         for item_idx, item in enumerate(items):
             for para_idx, para_relation in enumerate(item["para_relations"]):
                 for rel_idx, relation in enumerate(para_relation):
                     all_tasks.append((item_idx, para_idx, rel_idx, relation))
 
-        print(f"  Total relations to verify (graph-guided): {len(all_tasks)}")
+        print(f"  Total relations to verify (complexity-aware): {len(all_tasks)}")
         result_map: Dict[Tuple[int, int, int], Dict[str, Any]] = {}
 
         def verify_single(task):
@@ -819,7 +819,7 @@ class Workflow:
                     evidence=evidence, evidence_list=evidence_list,
                 )
             except Exception as exc:
-                print(f"    Graph-Guided error: {exc}")
+                print(f"    Complexity-Aware error: {exc}")
                 gg_result = {
                     "method": "error", "verdict": "not_enough_evidence",
                     "verification": {}, "reverify_info": None, "graph_info": {},
@@ -852,7 +852,7 @@ class Workflow:
             future_to_task = {executor.submit(verify_single, t): t for t in all_tasks}
             try:
                 for future in tqdm(as_completed(future_to_task, timeout=batch_timeout),
-                                   total=len(all_tasks), desc="  Graph-Guided Verification"):
+                                   total=len(all_tasks), desc="  Complexity-Aware Verification"):
                     try:
                         i_idx, p_idx, r_idx, sr = future.result(timeout=30)
                         result_map[(i_idx, p_idx, r_idx)] = sr
@@ -863,7 +863,7 @@ class Workflow:
                 discarded = sum(1 for t in future_to_task.values() if (t[0], t[1], t[2]) not in result_map)
                 for f in future_to_task:
                     f.cancel()
-                print(f"    WARNING: graph-guided batch timed out, discarded {discarded} tasks")
+                print(f"    WARNING: complexity-aware batch timed out, discarded {discarded} tasks")
 
         results = []
         for item_idx, item in enumerate(items):
@@ -1009,12 +1009,12 @@ if __name__ == "__main__":
     parser.add_argument('--sentence_model_device', type=str, default='cpu', help='句子分割模型设备')
     parser.add_argument('--sentence_model_threshold', type=float, default=0.2, help='句子分割阈值')
     
-    # Graph-Guided Verification 配置
+    # Complexity-Aware Verification 配置
     parser.add_argument('--diameter_threshold', type=int, default=2,
                         help='Element Graph 直径阈值 (delta)')
     parser.add_argument('--use_graph_guided', type=str, default='true',
                         choices=['true', 'false'],
-                        help='是否启用 Graph-Guided Verification (true/false)')
+                        help='是否启用 Complexity-Aware Verification (true/false)')
 
     # 并发配置
     parser.add_argument('--max_workers', type=int, default=20, help='最大并发线程数')
