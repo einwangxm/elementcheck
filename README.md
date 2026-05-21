@@ -10,7 +10,7 @@ Input (question + response)
   ├── Step 1: Sentence Splitting          → step1_sentences.jsonl
   ├── Step 2: Coreference Resolution      → step2_coref.jsonl
   ├── Step 3: Relation / Element Extraction → step3_relations.jsonl
-  ├── Step 4: Evidence Retrieval (Serper + Jina + BM25) → step4_evidences.jsonl
+  ├── Step 4: Evidence Retrieval (Serper / Jina) → step4_evidences.jsonl
   └── Step 5: Complexity-Aware Verification → step5_verification.jsonl
 ```
 
@@ -29,7 +29,7 @@ Step 5 constructs an Element Graph per sentence and applies complexity-aware ver
 │   └── API.py / utils.py / get_all_prompt.py
 ├── prompts/              # LLM prompt templates
 ├── benchmarks/           # Evaluation datasets
-│   ├── fastfact-sent/    # FaStfact-Sent (400 samples)
+│   ├── fastfact-sent/    # FaStfact-Sent (380 samples)
 │   ├── adj/              # Adjective hallucination benchmark
 │   └── materials/        # Catalyst / materials science benchmark
 ├── results/              # Pre-computed ElementCheck outputs
@@ -91,7 +91,7 @@ python evaluate.py
 
 | Benchmark | Domain | Samples |
 |-----------|--------|---------|
-| FaStfact-Sent | General knowledge | 400 |
+| FaStfact-Sent | General knowledge | 380 (400 total, 20 excluded due to no extractable claims) |
 | Adj | Adjective hallucination | 69 |
 | Materials | Catalysis / materials science | 160 |
 
@@ -102,6 +102,6 @@ python evaluate.py
 | `--model` | `gpt-4o-mini` | LLM model name |
 | `--base_url` | `http://localhost:7777/v1` | OpenAI-compatible API endpoint |
 | `--use_graph_guided` | `true` | Enable complexity-aware verification |
-| `--diameter_threshold` | `3` | Element Graph diameter threshold (δ) |
+| `--diameter_threshold` | `3` | Element Graph diameter threshold |
 | `--retrieve_mode` | `claim` | Evidence retrieval mode: `claim`, `dual`, `jina` |
 | `--resume_from` | — | Resume from a checkpoint step |
