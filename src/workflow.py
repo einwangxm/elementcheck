@@ -43,7 +43,7 @@ from relation_extraction import RelationExtractor
 from sentence_sep import SentenceSplitter
 from serpersearch import SearchCondition, SerperSearch
 from verification import Verifier
-from graph_guided_verification import GraphGuidedVerifier
+from graph_guided_verification import DEFAULT_DIAMETER_THRESHOLD, GraphGuidedVerifier
 
 from get_evidence_v2 import JinaEvidenceRetriever
 
@@ -118,7 +118,7 @@ class WorkflowConfig:
     sentence_model_threshold: float = 0.2
     
     # ----- Complexity-Aware Verification 配置 -----
-    diameter_threshold: int = 2
+    diameter_threshold: int = DEFAULT_DIAMETER_THRESHOLD
     use_graph_guided: bool = True
 
     # ----- 并发配置 -----
@@ -1010,7 +1010,7 @@ if __name__ == "__main__":
     parser.add_argument('--sentence_model_threshold', type=float, default=0.2, help='句子分割阈值')
     
     # Complexity-Aware Verification 配置
-    parser.add_argument('--diameter_threshold', type=int, default=2,
+    parser.add_argument('--diameter_threshold', type=int, default=DEFAULT_DIAMETER_THRESHOLD,
                         help='Element Graph 直径阈值 (delta)')
     parser.add_argument('--use_graph_guided', type=str, default='true',
                         choices=['true', 'false'],

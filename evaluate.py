@@ -4,7 +4,7 @@ Unified evaluation: BAcc-2, BAcc-3, Coverage for three datasets x three methods.
 Datasets:
   1. bench_adj (adj_illusory_sentence_labels)
   2. bench_materials (selected_samples_opt_sentence_labels)
-  3. FaStfact-Sent (sentence_labels_3class)
+  3. FastFact-Sent (sentence_labels_3class)
 
 Methods:
   - ElementCheck (step5_verification.jsonl) — sentence-level
@@ -48,7 +48,7 @@ DATASETS = {
             "ElementCheck": os.path.join(SCRIPT_DIR, "results/materials/element_graph_guided_gemini-2.5-flash/step5_verification.jsonl"),
         },
     },
-    "FaStfact-Sent": {
+    "FastFact-Sent": {
         "gt": os.path.join(SCRIPT_DIR, "benchmarks/fastfact-sent/sentence_labels_3class.jsonl"),
         "gt_format": "sentence_with_claims",
         "predictions": {
@@ -118,7 +118,7 @@ def normalize_label_3class(label: str) -> str:
     label = label.lower().strip() if label else ""
     if label in ("supported", "support"):
         return "supported"
-    elif label in ("refuted", "refute", "unsupported", "contradicted", "conflicting evidence"):
+    elif label in ("refuted", "refute", "unsupported", "contradicted"):
         return "refuted"
     else:
         return "not enough evidence"

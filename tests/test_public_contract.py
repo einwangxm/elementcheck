@@ -1,0 +1,81 @@
+import ast
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _tree(relative_path: str) -> ast.Module:
+    return ast.parse((ROOT / relative_path).read_text(encoding="utf-8"))
+
+
+def _load_function(relative_path: str, function_name: str):
+    node = next(
+        item
+        for item in _tree(relative_path).body
+        if isinstance(item, ast.FunctionDef) and item.name == function_name
+    )
+    namespace = {}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), relative_path, "exec"), namespace)
+    return namespace[function_name]
+
+
+def _constant_value(relative_path: str, constant_name: str):
+    for node in _tree(relative_path).body:
+        if isinstance(node, ast.Assign):
+            if any(isinstance(target, ast.Name) and target.id == constant_name for target in node.targets):
+                return ast.literal_eval(node.value)
+    raise AssertionError(f"{constant_name} is not defined in {relative_path}")
+
+
+def test_default_diameter_matches_paper():
+    assert _constant_value("src/graph_guided_verification.py", "DEFAULT_DIAMETER_THRESHOLD") == 3
+
+    graph_tree = _tree("src/graph_guided_verification.py")
+    graph_class = next(
+        node for node in graph_tree.body if isinstance(node, ast.ClassDef) and node.name == "GraphGuidedVerifier"
+    )
+    initializer = next(
+        node for node in graph_class.body if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+    )
+    assert isinstance(initializer.args.defaults[0], ast.Name)
+    assert initializer.args.defaults[0].id == "DEFAULT_DIAMETER_THRESHOLD"
+
+    workflow_tree = _tree("src/workflow.py")
+    diameter_argument = next(
+        node
+        for node in ast.walk(workflow_tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "add_argument"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "--diameter_threshold"
+    )
+    default = next(keyword.value for keyword in diameter_argument.keywords if keyword.arg == "default")
+    assert isinstance(default, ast.Name)
+    assert default.id == "DEFAULT_DIAMETER_THRESHOLD"
+
+    workflow_config = next(
+        node for node in workflow_tree.body if isinstance(node, ast.ClassDef) and node.name == "WorkflowConfig"
+    )
+    config_default = next(
+        node.value
+        for node in workflow_config.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "diameter_threshold"
+    )
+    assert isinstance(config_default, ast.Name)
+    assert config_default.id == "DEFAULT_DIAMETER_THRESHOLD"
+
+
+def test_conflicting_evidence_maps_to_nei():
+    normalize_label_3class = _load_function("evaluate.py", "normalize_label_3class")
+    assert normalize_label_3class("Conflicting Evidence") == "not enough evidence"
+
+
+def test_readme_uses_canonical_benchmark_name():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "FastFact-Sent" in readme
+    assert "FaStfact-Sent" not in readme

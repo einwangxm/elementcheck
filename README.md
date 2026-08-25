@@ -69,7 +69,7 @@ python evaluate.py
 
 | Benchmark | Domain | Samples |
 |-----------|--------|---------|
-| FaStfact-Sent | General knowledge | 380 (400 total, 20 excluded due to no extractable claims) |
+| FastFact-Sent | General knowledge | 380 (400 total, 20 excluded due to no extractable claims) |
 | Adj | Adjective hallucination | 69 |
 | Materials | Catalysis / materials science | 160 |
 

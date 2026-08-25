@@ -22,6 +22,7 @@ from get_all_prompt import CLAIM_REEXTRACTION_PROMPT
 VERDICT_SUPPORTED = "supported"
 VERDICT_REFUTED = "refuted"
 VERDICT_NEI = "not_enough_evidence"
+DEFAULT_DIAMETER_THRESHOLD = 3
 
 
 class GraphGuidedVerifier:
@@ -42,7 +43,7 @@ class GraphGuidedVerifier:
     def __init__(
         self,
         api_client: APIClient,
-        diameter_threshold: int = 2,
+        diameter_threshold: int = DEFAULT_DIAMETER_THRESHOLD,
         search_engine=None,
     ):
         self.api_client = api_client
