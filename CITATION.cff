@@ -1,0 +1,56 @@
+cff-version: 1.2.0
+message: "If you use ElementCheck, please cite the accompanying paper."
+title: "ElementCheck"
+type: software
+version: 1.0.0
+date-released: 2026-08-25
+license: MIT
+repository-code: "https://github.com/gudehhh666/elementcheck"
+url: "https://github.com/gudehhh666/elementcheck"
+authors:
+  - given-names: Xinming
+    family-names: Wang
+  - given-names: Haoran
+    family-names: Du
+  - given-names: Yi
+    family-names: Chen
+  - given-names: Xueqing
+    family-names: Chen
+  - given-names: Jian
+    family-names: Xu
+  - given-names: Hong-Ming
+    family-names: Yang
+  - given-names: Han
+    family-names: Hu
+  - given-names: Yulong
+    family-names: Chen
+  - given-names: Xu-Yao
+    family-names: Zhang
+  - given-names: Cheng-Lin
+    family-names: Liu
+preferred-citation:
+  type: conference-paper
+  title: "ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements"
+  year: 2026
+  url: "https://github.com/gudehhh666/elementcheck"
+  authors:
+    - given-names: Xinming
+      family-names: Wang
+    - given-names: Haoran
+      family-names: Du
+    - given-names: Yi
+      family-names: Chen
+    - given-names: Xueqing
+      family-names: Chen
+    - given-names: Jian
+      family-names: Xu
+    - given-names: Hong-Ming
+      family-names: Yang
+    - given-names: Han
+      family-names: Hu
+    - given-names: Yulong
+      family-names: Chen
+    - given-names: Xu-Yao
+      family-names: Zhang
+    - given-names: Cheng-Lin
+      family-names: Liu

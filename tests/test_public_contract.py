@@ -1,6 +1,8 @@
 import ast
 from pathlib import Path
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,3 +81,31 @@ def test_readme_uses_canonical_benchmark_name():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "FastFact-Sent" in readme
     assert "FaStfact-Sent" not in readme
+
+
+def test_citation_uses_canonical_author_order():
+    citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    assert citation["cff-version"] == "1.2.0"
+    assert citation["repository-code"] == "https://github.com/gudehhh666/elementcheck"
+    authors = [f"{author['given-names']} {author['family-names']}" for author in citation["authors"]]
+    assert authors == [
+        "Xinming Wang",
+        "Haoran Du",
+        "Yi Chen",
+        "Xueqing Chen",
+        "Jian Xu",
+        "Hong-Ming Yang",
+        "Han Hu",
+        "Yulong Chen",
+        "Xu-Yao Zhang",
+        "Cheng-Lin Liu",
+    ]
+
+
+def test_public_release_files_are_consistent():
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "MIT License" in license_text
+    assert "2026 ElementCheck authors" in license_text
+    assert "https://github.com/gudehhh666/elementcheck" in readme
+    assert "anonymous.4open.science" not in readme
