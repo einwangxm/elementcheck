@@ -20,15 +20,18 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from rank_bm25 import BM25Okapi
-import nltk
 from nltk.tokenize import sent_tokenize
 
-try:
-    nltk.data.find('tokenizers/punkt_tab')
-except LookupError:
-    nltk.download('punkt_tab', quiet=True)
-
 from serpersearch import SerperSearch, SearchCondition, SearchResult
+
+
+def _sent_tokenize_without_download(text: str) -> List[str]:
+    """Tokenize locally and avoid network access during module import."""
+    try:
+        return sent_tokenize(text)
+    except LookupError:
+        return [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+
 
 # ==================== 配置 ====================
 
@@ -514,8 +517,8 @@ class JinaEvidenceRetriever:
         # Remove empty lines
         text = "\n".join(line for line in text.splitlines() if line.strip())
         
-        # Split into sentences using NLTK
-        sentences = sent_tokenize(text)
+        # Prefer NLTK when its data is installed; otherwise use a local fallback.
+        sentences = _sent_tokenize_without_download(text)
         
         if not sentences:
             return [text] if text else []

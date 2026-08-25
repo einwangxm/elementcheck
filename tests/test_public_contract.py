@@ -109,3 +109,18 @@ def test_public_release_files_are_consistent():
     assert "2026 ElementCheck authors" in license_text
     assert "https://github.com/gudehhh666/elementcheck" in readme
     assert "anonymous.4open.science" not in readme
+
+
+def test_import_does_not_download_nltk_data():
+    tree = _tree("src/get_evidence_v2.py")
+    top_level_calls = [
+        node
+        for statement in tree.body
+        for node in ast.walk(statement)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "nltk"
+        and node.func.attr == "download"
+    ]
+    assert top_level_calls == []

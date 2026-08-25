@@ -2,12 +2,12 @@
 
 Official implementation of **ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements** (EMNLP 2026).
 
-ElementCheck preserves each check-worthy sentence as the semantic verification unit. It extracts relation-agnostic entity pairs as *sentence elements*, organizes them into an Element Graph, and uses graph topology as a parameter-free routing signal:
+ElementCheck preserves each check-worthy sentence as the semantic verification unit. It extracts unlabeled, relation-schema-free entity pairs as *sentence elements*, organizes them into an Element Graph, and uses graph topology as a non-learned routing signal:
 
 - connected graphs with diameter `<= delta` use direct sentence verification;
 - disconnected or larger-diameter graphs use element-level verification and targeted re-verification.
 
-The full coreference-resolved sentence remains visible to both paths. The graph decides verification granularity; it does not replace sentence semantics.
+The full coreference-resolved sentence remains visible to both paths. The graph decides verification granularity; it does not replace sentence semantics. Once the graph has been extracted, its deterministic routing decision requires no additional model tokens; graph extraction itself is included in system cost.
 
 Repository: <https://github.com/gudehhh666/elementcheck>
 
