@@ -6,7 +6,7 @@
 
 **Architecture:** Store publication assets under a dedicated `assets/figures/` directory, with a provenance file that separates figure terms from the repository's source-code license. Reference the assets through repository-relative Markdown links in two focused README locations: the method overview near the top and the experimental figures in a `Key Results` section.
 
-**Tech Stack:** Markdown, PNG assets, Git, pytest, Python image decoding through Pillow.
+**Tech Stack:** Markdown, PNG assets, Git, pytest, macOS `sips` image validation.
 
 ---
 
@@ -64,10 +64,10 @@ Run:
 cmp assets/figures/elementcheck-overview.png ../6a09a1280cb322f42760b590/Elementcheck_ACL/figures/elementcheck_figure.png
 cmp assets/figures/coverage-accuracy.png ../6a09a1280cb322f42760b590/Elementcheck_ACL/figures/main_coverage.png
 cmp assets/figures/reverify-ablation.png ../6a09a1280cb322f42760b590/Elementcheck_ACL/figures/evidence.png
-./.venv/bin/python -c 'from PIL import Image; from pathlib import Path; files=list(Path("assets/figures").glob("*.png")); assert len(files)==3; [Image.open(p).verify() for p in files]; print("3/3 PNG assets decode successfully")'
+sips -g pixelWidth -g pixelHeight assets/figures/elementcheck-overview.png assets/figures/coverage-accuracy.png assets/figures/reverify-ablation.png
 ```
 
-Expected: all `cmp` commands exit 0 and Python prints `3/3 PNG assets decode successfully`.
+Expected: all `cmp` commands exit 0 and `sips` reports positive pixel widths and heights for all three images.
 
 ### Task 2: Integrate the figures into the README
 
