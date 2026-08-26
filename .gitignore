@@ -27,6 +27,7 @@ Thumbs.db
 # Cache
 cache/
 *.sqlite
+.superpowers/
 
 # Logs
 logs/

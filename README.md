@@ -11,6 +11,12 @@ The full coreference-resolved sentence remains visible to both paths. The graph 
 
 Repository: <https://github.com/gudehhh666/elementcheck>
 
+<p align="center">
+  <img src="assets/figures/elementcheck-overview.png" alt="ElementCheck preserves sentence context and uses entity-pair elements for verification" width="900">
+</p>
+
+*ElementCheck retains the full sentence as the verification unit while using sentence-level entity pairs as structural anchors.*
+
 ## Pipeline
 
 ```text
@@ -23,6 +29,20 @@ question + long-form response
 ```
 
 Step 5 returns one sentence-level verdict: `supported`, `refuted`, or `not_enough_evidence`. Conflicting evidence is retained internally for evidence handling and maps to `not_enough_evidence` in the reported three-class evaluation protocol.
+
+## Key Results
+
+<p align="center">
+  <img src="assets/figures/coverage-accuracy.png" alt="Coverage and balanced-accuracy comparison across factuality evaluators" width="820">
+</p>
+
+*ElementCheck's coverage--accuracy behavior across evaluated verifier backbones and comparison systems.*
+
+<p align="center">
+  <img src="assets/figures/reverify-ablation.png" alt="Evidence and Re-Verify ablation by sentence complexity" width="760">
+</p>
+
+*Evidence and Re-Verify ablations show that additional verification is most useful for structurally complex sentences.*
 
 ## Installation
 
@@ -155,6 +175,8 @@ Full end-to-end reproduction additionally incurs model and web-search costs. The
 Original source code in this repository is released under the [MIT License](LICENSE).
 
 The MIT License does **not** relicense benchmark data, model outputs derived from third-party benchmarks, or third-party dependencies. Those artifacts retain their upstream terms. Consult the original FastFact-Bench, AdjuvantBench, and CatalystBench releases before redistribution or commercial use.
+
+The figures under [`assets/figures/`](assets/figures/) are unchanged author-provided manuscript assets included for documentation and research communication; see their [provenance note](assets/figures/README.md).
 
 ## Citation
 
