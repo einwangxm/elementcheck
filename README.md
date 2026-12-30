@@ -1,6 +1,6 @@
 # ElementCheck
 
-Official implementation of **ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements** (EMNLP 2026).
+Official implementation of **ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements** ([Findings of EMNLP 2026](https://aclanthology.org/2026.findings-emnlp.868/)).
 
 ElementCheck preserves each check-worthy sentence as the semantic verification unit. It extracts unlabeled, relation-schema-free entity pairs as *sentence elements*, organizes them into an Element Graph, and uses graph topology as a non-learned routing signal:
 
@@ -9,7 +9,7 @@ ElementCheck preserves each check-worthy sentence as the semantic verification u
 
 The full coreference-resolved sentence remains visible to both paths. The graph decides verification granularity; it does not replace sentence semantics. Once the graph has been extracted, its deterministic routing decision requires no additional model tokens; graph extraction itself is included in system cost.
 
-Repository: <https://github.com/gudehhh666/elementcheck>
+Repository: <https://github.com/einwangxm/elementcheck>
 
 <p align="center">
   <img src="assets/figures/elementcheck-overview.png" alt="ElementCheck preserves sentence context and uses entity-pair elements for verification" width="900">
@@ -28,7 +28,9 @@ question + long-form response
   -> 5. complexity-aware verification    step5_verification.jsonl
 ```
 
-Step 5 returns one sentence-level verdict: `supported`, `refuted`, or `not_enough_evidence`. Conflicting evidence is retained internally for evidence handling and maps to `not_enough_evidence` in the reported three-class evaluation protocol.
+A successful Step 5 call returns one sentence-level verdict from `supported`, `refuted`, or `not_enough_evidence`. Conflicting evidence is retained internally for evidence handling and maps to `not_enough_evidence` in the reported three-class evaluation protocol.
+
+In Algorithm 1 the element path exits on a refutation. The paper leaves `GroupSubgraphs` unspecified. This implementation groups unresolved pairs into connected components using shared entities and uses the full graph for neighboring context. Each component gets a separate refined claim and search. An empty search leaves that component unresolved. The new `reverify_info.groups` array records the individual outcomes. The older [d0f80fb](https://github.com/einwangxm/elementcheck/tree/d0f80fb) implementation combined all unresolved elements into one claim. The archived outputs retain their original format.
 
 ## Key Results
 
@@ -58,7 +60,7 @@ ElementCheck uses:
 
 - an OpenAI-compatible chat-completions endpoint for extraction and verification;
 - Serper for open-web search;
-- a local OpenAI-compatible BGE-M3 embedding endpoint for evaluation.
+- a local OpenAI-compatible BGE-M3 endpoint for claim matching or optional semantic alignment.
 
 ## Input Format
 
@@ -81,7 +83,7 @@ export SERPER_API_KEY="your-serper-key"
 export MODEL="gpt-4o-mini"
 ```
 
-The shell launcher also accepts `API_KEY` and `BASE_URL` for compatibility with the supplied script.
+The launcher reads these variables. `API_KEY` and `BASE_URL` take precedence when set. `INPUT_FILE` and `OUTPUT_DIR` override the input and output paths. New runs go under `runs/` to preserve the released predictions in `results/`.
 
 ### 2. Run ElementCheck
 
@@ -94,7 +96,7 @@ Or invoke the workflow directly:
 ```bash
 python src/workflow.py \
   --file benchmarks/fastfact-sent/fastfact-bench_for_eval.jsonl \
-  --output_dir results/fastfact-sent/element_graph_guided_gpt-4o-mini \
+  --output_dir runs/fastfact-sent/element_graph_guided_gpt-4o-mini \
   --model gpt-4o-mini \
   --base_url "$OPENAI_BASE_URL" \
   --api_key "$OPENAI_API_KEY" \
@@ -109,19 +111,28 @@ The default `delta=3` is the operating point used in the paper. It may require r
 
 ### 3. Evaluate predictions
 
-Start the BGE-M3 embedding service on port 8016 (a CUDA-capable machine and vLLM are required):
+Run these commands from the repository root. The first two use the packaged files offline. The last evaluates the new run above.
+
+```bash
+python evaluate.py --counts-only
+python evaluate.py
+python evaluate.py --dataset FastFact-Sent --predictions "runs/fastfact-sent/element_graph_guided_${MODEL}/step5_verification.jsonl"
+```
+
+The scored unit in Section 4 and Appendix A.4 is a labeled source sentence. The evaluator pairs rows by the workflow's normalized question and trimmed response. It consumes repeated rows in file order. Unpaired ground-truth rows stay in the coverage denominator. Errors, timeouts and missing verdicts contribute no coverage. A model verdict of conflicting evidence maps to NEI.
+
+- **Direct alignment** is the default for sentence outputs. It matches `source_sentence` when supplied, otherwise `sentence`, by whitespace-normalized text and occurrence within the response. Coreference resolution can change sentence text. The archives lack a complete source-sentence index, so this conservative check can miss rewritten sentences.
+- **Semantic alignment** uses BGE-M3 to map a claim to its most similar source sentence at cosine similarity ≥ 0.85. Multiple verdicts on a sentence are aggregated in the order Refute, NEI, Support. The claim extractors use this rule. For a separate check of rewritten sentence outputs, add `--semantic`.
+- **Historical comparison** with `--legacy` uses the previous response-only dictionary intersection and semantic alignment. This collapses duplicates and omits missing responses. Compare denominators offline with `python evaluate.py --legacy --counts-only`.
+
+BAcc-2 merges Refute and NEI. BAcc-3 keeps the classes separate. Both use covered sentences. Overall is coverage × BAcc-2 for the selected file. The script reports fractions. These file-level scores do not reconstruct the paper's full multi-backbone evaluation.
+
+For either semantic mode, start the embedding service on a CUDA machine with vLLM, then run the evaluator in another terminal.
 
 ```bash
 bash vllm_backend/launch_bge.sh
+python evaluate.py --semantic --embedding_url http://localhost:8016/v1/embeddings --threshold 0.85
 ```
-
-Then run:
-
-```bash
-python evaluate.py --embedding_url http://localhost:8016/v1/embeddings --threshold 0.85
-```
-
-The evaluator reports sentence-level coverage, binary balanced accuracy (BAcc-2), and Support/Refute/NEI balanced accuracy (BAcc-3). Prediction units from claim-based baselines are mapped to the common source-sentence unit with BGE-M3 at the configured threshold.
 
 ## Configuration
 
@@ -140,13 +151,17 @@ Run `python src/workflow.py --help` for the complete interface.
 
 ## Packaged Benchmarks and Results
 
-| Directory | Paper benchmark | Packaged responses | Notes |
-|---|---|---:|---|
-| `benchmarks/fastfact-sent/` | FastFact-Sent | 400 | 380 effective responses; 20 contain no extractable claims |
-| `benchmarks/adj/` | AdjuvantBench | 69 | Adjuvant-research subset used by this release |
-| `benchmarks/materials/` | CatalystBench | 160 | Expert-verified catalysis/materials subset |
+The following counts come from `python evaluate.py --counts-only`. A labeled row contains at least one source sentence with a ground-truth label.
 
-The repository also includes the corresponding ElementCheck intermediate outputs under `results/`, so the public artifact can be inspected without repeating paid LLM and web-search calls.
+| Benchmark | Rows | Labeled rows | Labeled sentences | Step 5 verdicts | Packaged verifier |
+|---|---:|---:|---:|---:|---|
+| FastFact-Sent | 400 | 371 | 4,654 | 6,913 | GPT-4o-mini |
+| AdjuvantBench | 69 | 66 | 203 | 191 | Gemini-2.5-Flash |
+| CatalystBench | 160 | 160 | 789 | 596 | Gemini-2.5-Flash |
+
+**FastFact-Sent release differences.** Table 9 reports 380 valid samples and 5,020 sentences (4,098 Support, 309 Refute, 613 NEI). The packaged `sentence_labels_3class.jsonl` has 3,715 Support, 372 Refute and 567 NEI labels. It contains 7,501 entries in `claims_lst` and 6,173 nested claim entries. Table 9 lists 6,953 raw and 5,908 valid claims. The exact filtering and alignment snapshot for Table 9 is unavailable here.
+
+The 400 ground-truth rows contain 392 distinct question/response keys. Eight repeated occurrences lack a second prediction and eight prediction rows have no matching ground truth. The historical intersection scores 4,510 labeled sentences. The current denominator is 4,654, including the 144 sentences in the unmatched rows. The archived FastFact-Sent Step 5 output has 4,346 direct and 2,567 element-based verdicts. Its connected diameter ≥ 6 bin contains 22 graphs, compared with 23 in Table 22. The release preserves the original labels and outputs. The offline tests reconstruct all 7,700 packaged graphs and check each diameter, connectivity flag and routing decision.
 
 FastFact-Sent is derived from FastFact-Bench by mapping its human-annotated claims back to source sentences. AdjuvantBench and CatalystBench originate from their respective ICLR 2026 benchmark releases:
 
@@ -158,7 +173,8 @@ FastFact-Sent is derived from FastFact-Bench by mapping its human-annotated clai
 
 ```bash
 python -m compileall -q src evaluate.py
-pytest -q
+python -m pip install pytest pyyaml
+python -m pytest -q
 ```
 
 Full end-to-end reproduction additionally incurs model and web-search costs. The paper reports model calls and token usage; local runs may vary with endpoint version, retrieval results, and provider behavior.
@@ -180,14 +196,16 @@ The figures under [`assets/figures/`](assets/figures/) are unchanged author-prov
 
 ## Citation
 
-GitHub can read the complete metadata from [`CITATION.cff`](CITATION.cff). Until an ACL Anthology record is available, cite the camera-ready paper as:
+See [the published paper](https://aclanthology.org/2026.findings-emnlp.868/) and [CITATION.cff](CITATION.cff).
 
 ```bibtex
 @inproceedings{wang-etal-2026-elementcheck,
-  title     = {ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements},
-  author    = {Wang, Xinming and Du, Haoran and Chen, Yi and Chen, Xueqing and Xu, Jian and Yang, Hong-Ming and Hu, Han and Chen, Yulong and Zhang, Xu-Yao and Liu, Cheng-Lin},
-  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+  title     = {{ElementCheck}: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements},
+  author    = {Wang, Xinming and Du, Haoran and Chen, Yi and Chen, Xueqing and Xu, Jian and Yang, Hong-Ming and Hu, Han and Chen, Yulong and Liu, Cheng-Lin and Zhang, Xu-Yao},
+  booktitle = {Findings of the Association for Computational Linguistics: EMNLP 2026},
   year      = {2026},
-  url       = {https://github.com/gudehhh666/elementcheck}
+  pages     = {18336--18363},
+  doi       = {10.18653/2026.findings-emnlp.868},
+  url       = {https://aclanthology.org/2026.findings-emnlp.868/}
 }
 ```

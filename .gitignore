@@ -36,3 +36,7 @@ logs/
 # Environment / Secrets
 .env
 *.env
+
+# Local experiments
+/runs/
+.pytest_cache/

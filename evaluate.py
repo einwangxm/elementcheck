@@ -1,5 +1,5 @@
 """
-Unified evaluation: BAcc-2, BAcc-3, Coverage for three datasets x three methods.
+Sentence-level evaluation for the released datasets.
 
 Datasets:
   1. bench_adj (adj_illusory_sentence_labels)
@@ -20,7 +20,8 @@ import argparse
 import numpy as np
 import requests
 from typing import Dict, List, Any, Tuple, Optional
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
+from src.utils import normalize_segment
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from sklearn.metrics import balanced_accuracy_score
 from tqdm import tqdm
@@ -109,23 +110,47 @@ def load_jsonl(path: str) -> List[Dict[str, Any]]:
 
 
 def build_key(item: Dict[str, Any]) -> str:
-    return item.get("response", "").strip()
+    return (item.get("response") or "").strip()
+
+
+def sample_key(item):
+    # Step 1 normalizes the question. The released GT and output IDs differ.
+    question = (item.get("question") or "").strip()
+    return (normalize_segment(question) or question, build_key(item))
+
+
+def pair_samples(gt_items, pred_items, legacy=False):
+    """Keep each GT occurrence, consuming a prediction at most once."""
+    if legacy:
+        gt = {build_key(row): row for row in gt_items}
+        pred = {build_key(row): row for row in pred_items}
+        return [(row, pred[key]) for key, row in gt.items() if key in pred]
+    pending = defaultdict(deque)
+    for pred in pred_items:
+        if build_key(pred):
+            pending[sample_key(pred)].append(pred)
+    pairs = []
+    for gt in gt_items:
+        matches = pending.get(sample_key(gt))
+        pairs.append((gt, matches.popleft() if matches else None))
+    return pairs
 
 
 # ==================== Label Normalization ====================
 
 def normalize_label_3class(label: str) -> str:
-    label = label.lower().strip() if label else ""
+    label = label.lower().strip().replace("_", " ") if label else ""
     if label in ("supported", "support"):
         return "supported"
     elif label in ("refuted", "refute", "unsupported", "contradicted"):
         return "refuted"
-    else:
+    if label in ("nei", "not enough evidence", "conflicting evidence", "nee"):
         return "not enough evidence"
+    raise ValueError(f"Unrecognized verdict: {label!r}")
 
 
 def aggregate_claim_labels(labels: List[str]) -> str:
-    """refuted > NEE > supported"""
+    """refuted > NEI > supported"""
     normalized = [normalize_label_3class(l) for l in labels]
     if "refuted" in normalized:
         return "refuted"
@@ -159,18 +184,15 @@ def extract_gt_labels_sentence_with_claims(item: Dict) -> List[Dict[str, Any]]:
 def extract_elementcheck(item: Dict) -> List[Dict[str, Any]]:
     results = []
     for sr in item.get("sentences_result", []):
-        sentence = sr.get("sentence", "")
-        verdict = sr.get("verdict", "")
-        if verdict:
-            label = normalize_label_3class(verdict)
-        else:
-            verification = sr.get("verification", {})
-            if isinstance(verification, dict) and "label" in verification:
-                label = normalize_label_3class(verification["label"])
-            else:
-                label = "not enough evidence"
-        if sentence.strip():
-            results.append({"sentence": sentence, "label_3class": label})
+        if sr.get("method") in {"error", "timeout"}:
+            continue
+        sentence = sr.get("source_sentence") or sr.get("sentence") or ""
+        verdict = sr.get("verdict")
+        verification = sr.get("verification")
+        if not verdict and isinstance(verification, dict):
+            verdict = verification.get("label")
+        if sentence.strip() and verdict and verdict.strip():
+            results.append({"sentence": sentence, "label_3class": normalize_label_3class(verdict)})
     return results
 
 
@@ -181,8 +203,10 @@ def extract_fastfact(item: Dict) -> List[Dict[str, Any]]:
         vr = c.get("verification_result")
         if isinstance(vr, dict) and vr.get("verification_label"):
             label = normalize_label_3class(vr["verification_label"])
+        elif c.get("pre-label"):
+            label = normalize_label_3class(c["pre-label"])
         else:
-            label = normalize_label_3class(c.get("pre-label", ""))
+            continue
         if claim_text.strip():
             results.append({"sentence": claim_text, "label_3class": label})
     return results
@@ -192,13 +216,9 @@ def extract_veriscore(item: Dict) -> List[Dict[str, Any]]:
     results = []
     for cvr in item.get("claim_verification_result", []):
         claim_text = cvr.get("claim", "")
-        label = normalize_label_3class(cvr.get("verification_result", ""))
-        if claim_text.strip():
-            results.append({"sentence": claim_text, "label_3class": label})
-    if not results:
-        for claim_text in item.get("claims_all", []):
-            if isinstance(claim_text, str) and claim_text.strip():
-                results.append({"sentence": claim_text, "label_3class": "not enough evidence"})
+        verdict = cvr.get("verification_result")
+        if claim_text.strip() and verdict:
+            results.append({"sentence": claim_text, "label_3class": normalize_label_3class(verdict)})
     return results
 
 
@@ -229,32 +249,53 @@ def _match_claims_to_gt(
     return dict(gt_mapped)
 
 
+def _match_sentences(gt_labels, predictions):
+    """Direct sentence alignment by text and occurrence within one response."""
+    available = defaultdict(deque)
+    for idx, label in enumerate(gt_labels):
+        key = " ".join(label["sentence"].split())
+        if key:
+            available[key].append(idx)
+    mapped = {}
+    for prediction in predictions:
+        matches = available.get(" ".join(prediction["sentence"].split()))
+        if matches:
+            mapped[matches.popleft()] = [prediction["label_3class"]]
+    return mapped
+
+
 def evaluate_method(
     gt_items: List[Dict],
     pred_items: List[Dict],
     gt_extractor,
     pred_extractor,
     threshold: float = SIMILARITY_THRESHOLD,
+    *,
+    semantic: bool = False,
+    legacy: bool = False,
 ) -> Dict[str, Any]:
-    gt_by_key = {build_key(d): d for d in gt_items}
-    pred_by_key = {build_key(d): d for d in pred_items}
-    common_keys = set(gt_by_key.keys()) & set(pred_by_key.keys())
+    pairs = pair_samples(gt_items, pred_items, legacy)
+    use_embeddings = semantic or legacy or pred_extractor in (extract_fastfact, extract_veriscore)
+    n_common = sum(pred is not None for _, pred in pairs)
 
     y_true_3, y_pred_3 = [], []
     total_gt_count = 0
     covered_gt_count = 0
     total_claims = 0
 
-    for key in common_keys:
-        gt_labels = gt_extractor(gt_by_key[key])
-        claim_labels = pred_extractor(pred_by_key[key])
+    for gt, pred in pairs:
+        gt_labels = gt_extractor(gt)
+        claim_labels = pred_extractor(pred) if pred is not None else []
         if not gt_labels:
             continue
         total_gt_count += len(gt_labels)
         total_claims += len(claim_labels)
         if not claim_labels:
             continue
-        gt_mapped = _match_claims_to_gt(gt_labels, claim_labels, threshold)
+        if use_embeddings:
+            gt_mapped = _match_claims_to_gt(gt_labels, claim_labels, threshold)
+        else:
+            gt_mapped = _match_sentences(gt_labels, claim_labels)
         for gt_idx, claim_label_list in gt_mapped.items():
             covered_gt_count += 1
             pred_label = aggregate_claim_labels(claim_label_list)
@@ -264,10 +305,10 @@ def evaluate_method(
 
     coverage = covered_gt_count / total_gt_count if total_gt_count > 0 else 0.0
 
-    bacc_3 = balanced_accuracy_score(y_true_3, y_pred_3) if len(set(y_true_3)) > 1 else 0.0
+    bacc_3 = balanced_accuracy_score(y_true_3, y_pred_3) if y_true_3 else 0.0
     y_true_2 = ["supported" if l == "supported" else "not_supported" for l in y_true_3]
     y_pred_2 = ["supported" if l == "supported" else "not_supported" for l in y_pred_3]
-    bacc_2 = balanced_accuracy_score(y_true_2, y_pred_2) if len(set(y_true_2)) > 1 else 0.0
+    bacc_2 = balanced_accuracy_score(y_true_2, y_pred_2) if y_true_2 else 0.0
 
     per_class = {}
     for lbl in ["supported", "refuted", "not enough evidence"]:
@@ -282,7 +323,10 @@ def evaluate_method(
         "covered": covered_gt_count,
         "total_gt": total_gt_count,
         "total_claims": total_claims,
-        "n_common": len(common_keys),
+        "n_common": n_common,
+        "missing_rows": len(pairs) - n_common,
+        "unused_predictions": len(pred_items) - n_common,
+        "overall": coverage * bacc_2,
         "n_eval": len(y_true_3),
         "per_class": per_class,
     }
@@ -296,19 +340,38 @@ def main():
                         help="BGE-M3 embedding service URL")
     parser.add_argument("--threshold", type=float, default=SIMILARITY_THRESHOLD,
                         help="Cosine similarity threshold for claim-sentence matching")
+    parser.add_argument("--dataset", choices=DATASETS, help="Evaluate a single dataset")
+    parser.add_argument("--predictions", help="Step 5 JSONL for the selected dataset")
+    parser.add_argument("--counts-only", action="store_true", help="Inspect file counts without scoring")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--semantic", action="store_true", help="Use BGE-M3 for rewritten sentences too")
+    modes.add_argument("--legacy", action="store_true", help="Old response intersection and BGE-M3 matching")
     args = parser.parse_args()
+    if args.predictions and not args.dataset:
+        parser.error("--predictions requires --dataset")
+    if args.predictions and not os.path.isfile(args.predictions):
+        parser.error("Prediction file not found")
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be between 0 and 1")
 
     global _embedding_url
     _embedding_url = args.embedding_url
 
     print("=" * 80)
-    print("Unified Evaluation: BAcc-2, BAcc-3, Coverage")
-    print(f"Embedding: {_embedding_url}  Threshold: {args.threshold}")
+    print("File counts" if args.counts_only else "Sentence evaluation: BAcc-2, BAcc-3, Coverage, Overall")
+    print("Row matching:", "legacy response intersection" if args.legacy else "question + response, by occurrence")
+    if not args.counts_only:
+        if args.semantic or args.legacy:
+            print(f"Semantic alignment: {_embedding_url}  Threshold: {args.threshold}")
+        else:
+            print("Direct alignment by source sentence text and occurrence")
     print("=" * 80)
 
     all_results = {}
 
     for ds_name, ds_cfg in DATASETS.items():
+        if args.dataset and args.dataset != ds_name:
+            continue
         gt_path = ds_cfg["gt"]
         gt_format = ds_cfg["gt_format"]
 
@@ -326,15 +389,23 @@ def main():
         print(f"Dataset: {ds_name}  ({len(gt_data)} samples)")
         print(f"{'=' * 80}")
 
-        gt_sents = set()
-        for item in gt_data:
-            for sl in gt_extractor(item):
-                gt_sents.add(sl["sentence"])
-        print(f"  GT sentences: {len(gt_sents)}")
+        labels = [gt_extractor(row) for row in gt_data]
+        gt_sents = {sl["sentence"] for row in labels for sl in row}
+        counts = Counter(sl["label_3class"] for row in labels for sl in row)
+        print(f"  Labeled rows: {sum(bool(row) for row in labels)}, "
+              f"GT sentences: {sum(counts.values())}, distinct texts: {len(gt_sents)}")
+        print(f"  GT labels: {dict(counts)}")
+        print(f"  Repeated sample keys beyond first: {len(gt_data) - len(set(map(sample_key, gt_data)))}")
+
+        if gt_format == "sentence_with_claims":
+            raw = sum(len(row.get("claims_lst", [])) for row in gt_data)
+            linked = sum(len(s.get("claims", [])) for row in gt_data
+                         for s in row.get("sentence_with_claims", []))
+            print(f"  Claim entries: {raw}, nested claim entries: {linked}")
 
         ds_results = {}
-
-        for method_name, pred_path in ds_cfg["predictions"].items():
+        paths = {"ElementCheck": args.predictions} if args.predictions else ds_cfg["predictions"]
+        for method_name, pred_path in paths.items():
             if not os.path.exists(pred_path):
                 print(f"\n  [{method_name}] SKIP — file not found: {pred_path}")
                 continue
@@ -342,14 +413,29 @@ def main():
             pred_data = load_jsonl(pred_path)
             pred_extractor = EXTRACTORS[method_name]
 
-            all_texts = set(gt_sents)
-            for item in pred_data:
-                for cl in pred_extractor(item):
-                    all_texts.add(cl["sentence"])
-            print(f"\n  [{method_name}] {len(pred_data)} predictions, {len(all_texts)} unique texts")
-            embed_all_unique(list(all_texts))
+            pairs = pair_samples(gt_data, pred_data, args.legacy)
+            matched = sum(pred is not None for _, pred in pairs)
+            denominator = sum(len(gt_extractor(row)) for row, _ in pairs)
+            units = sum(len(pred_extractor(row)) for row in pred_data)
+            print(f"  [{method_name}] Predictions: {len(pred_data)} rows, {units} verdicts")
+            print(f"    Matched: {matched}, unmatched GT: {len(pairs) - matched}, "
+                  f"unused predictions: {len(pred_data) - matched}, excluded GT rows: {len(gt_data) - len(pairs)}")
+            print(f"    Coverage denominator: {denominator}")
+            if args.counts_only:
+                outputs = [s for row in pred_data for s in row.get("sentences_result", [])]
+                routes = Counter(s.get("method", "unknown") for s in outputs)
+                print(f"    Verification methods: {dict(routes)}")
+                graphs = [s.get("graph_info") or {} for s in outputs]
+                large = sum(g.get("is_connected") is True and g.get("diameter", 0) >= 6
+                            for g in graphs)
+                print(f"    Connected graphs with diameter >= 6: {large}")
+                continue
+            if args.semantic or args.legacy or method_name != "ElementCheck":
+                all_texts = gt_sents | {cl["sentence"] for row in pred_data for cl in pred_extractor(row)}
+                embed_all_unique(sorted(all_texts))
 
-            result = evaluate_method(gt_data, pred_data, gt_extractor, pred_extractor, threshold=args.threshold)
+            result = evaluate_method(gt_data, pred_data, gt_extractor, pred_extractor,
+                                     threshold=args.threshold, semantic=args.semantic, legacy=args.legacy)
             ds_results[method_name] = result
 
             print(f"    Common samples: {result['n_common']}")
@@ -359,6 +445,7 @@ def main():
             print(f"    Coverage:  {result['coverage']:.4f}")
             print(f"    BAcc-2:    {result['bacc_2class']:.4f}")
             print(f"    BAcc-3:    {result['bacc_3class']:.4f}")
+            print(f"    Overall:   {result['overall']:.4f}")
             print(f"    ────────────────────────────────────")
             print(f"    Per-class recall (on covered):")
             for lbl in ["supported", "refuted", "not enough evidence"]:
@@ -367,12 +454,15 @@ def main():
 
         all_results[ds_name] = ds_results
 
+    if args.counts_only:
+        return
+
     # Summary table
     print("\n")
     print("=" * 80)
     print("SUMMARY TABLE")
     print("=" * 80)
-    header = f"{'Dataset':<20s} {'Method':<15s} {'BAcc-2':>8s} {'BAcc-3':>8s} {'Cov':>8s} {'Covered':>8s} {'GT':>6s} {'Claims':>7s}"
+    header = f"{'Dataset':<20s} {'Method':<15s} {'BAcc-2':>8s} {'BAcc-3':>8s} {'Cov':>8s} {'Overall':>8s} {'Covered':>8s} {'GT':>6s} {'Claims':>7s}"
     print(header)
     print("-" * len(header))
     for ds_name, ds_results in all_results.items():
@@ -380,7 +470,7 @@ def main():
             print(
                 f"{ds_name:<20s} {method_name:<15s} "
                 f"{r['bacc_2class']:>8.4f} {r['bacc_3class']:>8.4f} "
-                f"{r['coverage']:>8.4f} {r['covered']:>8d} "
+                f"{r['coverage']:>8.4f} {r['overall']:>8.4f} {r['covered']:>8d} "
                 f"{r['total_gt']:>6d} {r['total_claims']:>7d}"
             )
     print("=" * 80)
@@ -390,7 +480,7 @@ def main():
     print("=" * 80)
     print("PER-CLASS RECALL (on covered GT sentences)")
     print("=" * 80)
-    header2 = f"{'Dataset':<20s} {'Method':<15s} {'Supported':>12s} {'Refuted':>12s} {'NEE':>12s}"
+    header2 = f"{'Dataset':<20s} {'Method':<15s} {'Supported':>12s} {'Refuted':>12s} {'NEI':>12s}"
     print(header2)
     print("-" * len(header2))
     for ds_name, ds_results in all_results.items():

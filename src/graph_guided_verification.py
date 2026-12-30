@@ -10,11 +10,12 @@ verdict.
 """
 
 import json
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from API import APIClient
 from graph_analysis import ElementGraph
-from direct_verification import DirectVerifier, LABEL_SUPPORT, LABEL_REFUTE, LABEL_NEI
+from direct_verification import DirectVerifier, LABEL_SUPPORT, LABEL_REFUTE, LABEL_NEI, _normalize_label
 from verification import Verifier
 from get_all_prompt import CLAIM_REEXTRACTION_PROMPT
 
@@ -37,7 +38,7 @@ class GraphGuidedVerifier:
         connected are classified as *simple* (→ Direct Verification).
     search_engine : optional
         A ``SerperSearch`` instance used to retrieve fresh evidence during
-        Re-Verify.  If *None*, Re-Verify reuses the original evidence.
+        Re-Verify.  Without a retriever the uncertain elements remain unresolved.
     """
 
     def __init__(
@@ -122,12 +123,28 @@ class GraphGuidedVerifier:
 
         verification, nei_elements = self._parse_element_result(elem_result)
 
+        # A partial response cannot establish that *all* elements are supported.
+        def edges(items):
+            return Counter(tuple(sorted(entity.strip() for entity in edge)) for edge in items)
+
+        classified = [edge for bucket in verification.values() for edge in bucket]
+        if edges(classified) != edges(pairs):
+            raise ValueError("Expected exactly one verdict for each input pair")
+
         reverify_info = None
-        if nei_elements:
-            reverify_info = self._reverify_nei_elements(
-                sentence, nei_elements, evidence, graph
-            )
-            verification = self._merge_reverify(verification, reverify_info)
+        if nei_elements and not verification["refute"]:
+            # Algorithm 1. Group unresolved edges by shared endpoints. Leave
+            # their neighbors in the full graph available as refinement context.
+            groups = ElementGraph(nei_elements).get_connected_components()
+            reverify_info = {"groups": []}
+            verification["not_enough_evidence"] = []
+            for nodes in groups:
+                group = [pair for pair in nei_elements if pair[0].strip() in nodes]
+                info = self._reverify_nei_elements(sentence, group, graph)
+                reverify_info["groups"].append({"elements": group, **info})
+                bucket = {LABEL_SUPPORT: "support", LABEL_REFUTE: "refute",
+                          LABEL_NEI: "not_enough_evidence"}[_normalize_label(info["label"])]
+                verification[bucket].extend(group)
 
         verdict = self._aggregate_verdict(verification)
 
@@ -177,7 +194,6 @@ class GraphGuidedVerifier:
         self,
         sentence: str,
         nei_elements: List[List[str]],
-        original_evidence: str,
         graph: ElementGraph,
     ) -> Dict[str, Any]:
         """Reconstruct a claim from NEI elements + graph neighbours, then verify."""
@@ -195,14 +211,15 @@ class GraphGuidedVerifier:
                 "label": LABEL_NEI,
             }
 
-        evidence_text = original_evidence
-        if self.search_engine is not None:
-            try:
-                evidence_text, _ = self.search_engine.search_for_evidence(
-                    rewritten_claim, return_fromat="str"
-                )
-            except Exception:
-                evidence_text = original_evidence
+        if self.search_engine is None:
+            return {"rewritten_claim": rewritten_claim, "evidence": "",
+                    "label": LABEL_NEI, "status": "no_retriever"}
+        evidence_text, _ = self.search_engine.search_for_evidence(
+            rewritten_claim, return_fromat="str"
+        )
+        if not evidence_text or not evidence_text.strip():
+            return {"rewritten_claim": rewritten_claim, "evidence": "",
+                    "label": LABEL_NEI, "status": "empty_retrieval"}
 
         result = self.direct_verifier.verify_sentence(rewritten_claim, evidence_text)
 
@@ -226,42 +243,12 @@ class GraphGuidedVerifier:
         )
         response = self.api_client.call_chat_json(prompt=prompt)
 
-        if isinstance(response, dict):
-            candidate = response.get("claim_rewritten", "")
-            if isinstance(candidate, str) and candidate.strip():
-                return candidate.strip()
-
-        if isinstance(response, list):
-            for item in response:
-                if isinstance(item, dict):
-                    candidate = item.get("claim_rewritten", "")
-                    if isinstance(candidate, str) and candidate.strip():
-                        return candidate.strip()
-
-        return ""
-
-    # ------------------------------------------------------------------
-    # Merge Re-Verify results into verification dict
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _merge_reverify(
-        verification: Dict[str, Any],
-        reverify_info: Dict[str, Any],
-    ) -> Dict[str, Any]:
-        """Update the NEI bucket based on Re-Verify outcome."""
-        label = reverify_info.get("label", LABEL_NEI)
-        nei = verification.get("not_enough_evidence", [])
-
-        if _normalize(label) == LABEL_SUPPORT:
-            verification["support"] = verification.get("support", []) + nei
-            verification["not_enough_evidence"] = []
-        elif _normalize(label) == LABEL_REFUTE:
-            verification["refute"] = verification.get("refute", []) + nei
-            verification["not_enough_evidence"] = []
-        # else: keep NEI as-is
-
-        return verification
+        if isinstance(response, list) and len(response) == 1:
+            response = response[0]
+        if not isinstance(response, dict) or not isinstance(response.get("claim_rewritten"), str):
+            raise ValueError("Missing claim refinement response")
+        # The prompt explicitly permits an empty string when refinement is impossible.
+        return response["claim_rewritten"].strip()
 
     # ------------------------------------------------------------------
     # Aggregate element verdicts → sentence verdict
@@ -286,17 +273,8 @@ class GraphGuidedVerifier:
 # Helpers
 # ======================================================================
 
-def _normalize(label: str) -> str:
-    lowered = label.lower().strip()
-    if "refute" in lowered:
-        return LABEL_REFUTE
-    if "support" in lowered:
-        return LABEL_SUPPORT
-    return LABEL_NEI
-
-
 def _label_to_verdict(label: str) -> str:
-    normalized = _normalize(label)
+    normalized = _normalize_label(label)
     if normalized == LABEL_SUPPORT:
         return VERDICT_SUPPORTED
     if normalized == LABEL_REFUTE:

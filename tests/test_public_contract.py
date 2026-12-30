@@ -86,8 +86,10 @@ def test_readme_uses_canonical_benchmark_name():
 def test_citation_uses_canonical_author_order():
     citation = yaml.safe_load((ROOT / "CITATION.cff").read_text(encoding="utf-8"))
     assert citation["cff-version"] == "1.2.0"
-    assert citation["repository-code"] == "https://github.com/gudehhh666/elementcheck"
+    assert citation["repository-code"] == "https://github.com/einwangxm/elementcheck"
     authors = [f"{author['given-names']} {author['family-names']}" for author in citation["authors"]]
+    assert citation["preferred-citation"]["authors"] == citation["authors"]
+    assert citation["preferred-citation"]["doi"] == "10.18653/2026.findings-emnlp.868"
     assert authors == [
         "Xinming Wang",
         "Haoran Du",
@@ -97,8 +99,8 @@ def test_citation_uses_canonical_author_order():
         "Hong-Ming Yang",
         "Han Hu",
         "Yulong Chen",
-        "Xu-Yao Zhang",
         "Cheng-Lin Liu",
+        "Xu-Yao Zhang",
     ]
 
 
@@ -107,7 +109,7 @@ def test_public_release_files_are_consistent():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "MIT License" in license_text
     assert "2026 ElementCheck authors" in license_text
-    assert "https://github.com/gudehhh666/elementcheck" in readme
+    assert "https://github.com/einwangxm/elementcheck" in readme
     assert "anonymous.4open.science" not in readme
 
 

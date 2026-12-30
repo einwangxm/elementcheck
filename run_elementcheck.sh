@@ -1,15 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
-export HF_ENDPOINT="${HF_ENDPOINT:-http://hf-mirror.com}"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ==================== Configuration ====================
 
 MODEL="${MODEL:-gpt-4o-mini}"
-BASE_URL="${BASE_URL:-http://localhost:7777/v1}"
-API_KEY="${API_KEY:-}"
+BASE_URL="${BASE_URL:-${OPENAI_BASE_URL:-http://localhost:7777/v1}}"
+API_KEY="${API_KEY:-${OPENAI_API_KEY:-}}"
 SERPER_API_KEY="${SERPER_API_KEY:-}"
 RETRIEVE_MODE="${RETRIEVE_MODE:-claim}"
 NUM_RESULTS="${NUM_RESULTS:-10}"
@@ -19,19 +17,9 @@ RESUME_FROM="${RESUME_FROM:-}"
 MAX_WORKERS="${MAX_WORKERS:-20}"
 
 # ==================== Dataset Selection ====================
-# Uncomment one of the following dataset configurations:
-
-# --- FastFact-Bench ---
-INPUT_FILE="${SCRIPT_DIR}/benchmarks/fastfact-sent/fastfact-bench_for_eval.jsonl"
-OUTPUT_DIR="${SCRIPT_DIR}/results/fastfact-sent/element_graph_guided_${MODEL}"
-
-# --- Adj Benchmark ---
-# INPUT_FILE="${SCRIPT_DIR}/benchmarks/adj/adj_illusory_sentence_labels.jsonl"
-# OUTPUT_DIR="${SCRIPT_DIR}/results/adj/element_graph_guided_${MODEL}"
-
-# --- Materials/Catalyst Benchmark ---
-# INPUT_FILE="${SCRIPT_DIR}/benchmarks/materials/selected_samples_opt_sentence_labels.jsonl"
-# OUTPUT_DIR="${SCRIPT_DIR}/results/materials/element_graph_guided_${MODEL}"
+# Keep new predictions separate from the released records.
+INPUT_FILE="${INPUT_FILE:-${SCRIPT_DIR}/benchmarks/fastfact-sent/fastfact-bench_for_eval.jsonl}"
+OUTPUT_DIR="${OUTPUT_DIR:-${SCRIPT_DIR}/runs/fastfact-sent/element_graph_guided_${MODEL}}"
 
 # ==================== Execute ====================
 

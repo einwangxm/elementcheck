@@ -821,7 +821,7 @@ class Workflow:
             except Exception as exc:
                 print(f"    Complexity-Aware error: {exc}")
                 gg_result = {
-                    "method": "error", "verdict": "not_enough_evidence",
+                    "method": "error", "verdict": None,
                     "verification": {}, "reverify_info": None, "graph_info": {},
                 }
 
@@ -843,7 +843,7 @@ class Workflow:
                 "coref": relation.get("coref", []),
                 "evidences": relation.get("evidences", ""),
                 "evidence_list": relation.get("evidence_list", []),
-                "method": "timeout", "verdict": "not_enough_evidence",
+                "method": "timeout", "verdict": None,
                 "verification": {}, "reverify_info": None, "graph_info": {},
             }
 

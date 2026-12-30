@@ -23,12 +23,15 @@ LABEL_NEI = "Not Enough Evidence"
 
 def _normalize_label(raw: str) -> str:
     """Map various label variants to canonical form."""
-    lowered = raw.lower().strip()
-    if "refute" in lowered:
+    lowered = raw.lower().strip().replace("_", " ")
+    if lowered in {"refute", "refuted", "unsupported", "contradicted"}:
         return LABEL_REFUTE
-    if "support" in lowered and "refute" not in lowered:
+    if lowered in {"support", "supported"}:
         return LABEL_SUPPORT
-    return LABEL_NEI
+    if lowered in {"nei", "not enough evidence", "conflicting evidence"}:
+        return LABEL_NEI
+    raise ValueError("Unrecognized sentence verdict")
+
 
 
 class DirectVerifier:
@@ -72,25 +75,6 @@ class DirectVerifier:
             if isinstance(raw_label, str) and raw_label.strip():
                 return {"label": _normalize_label(raw_label)}
 
-        if isinstance(response, list):
-            if len(response) == 1:
-                item = response[0]
-                if item is None:
-                    return {"label": LABEL_NEI}
-                if isinstance(item, str):
-                    lowered = item.lower()
-                    error_markers = [
-                        "error code",
-                        "does not exist",
-                        "notfounderror",
-                        "invalid json content returned by model",
-                    ]
-                    if any(m in lowered for m in error_markers):
-                        return {"label": LABEL_NEI}
-            for item in response:
-                if isinstance(item, dict) and "label" in item:
-                    raw_label = item["label"]
-                    if isinstance(raw_label, str) and raw_label.strip():
-                        return {"label": _normalize_label(raw_label)}
-
-        return {"label": LABEL_NEI}
+        if isinstance(response, list) and len(response) == 1 and isinstance(response[0], dict):
+            return DirectVerifier._parse_response(response[0])
+        raise ValueError("Missing sentence verdict")

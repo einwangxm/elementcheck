@@ -58,7 +58,7 @@ class ElementGraph:
                 max_diam = max(max_diam, nx.diameter(subgraph))
         return max_diam
 
-    def classify(self, delta: int = 2) -> str:
+    def classify(self, delta: int = 3) -> str:
         """Return ``'simple'`` if diameter <= *delta* AND connected, else ``'complex'``."""
         if self.num_nodes == 0:
             return "simple"

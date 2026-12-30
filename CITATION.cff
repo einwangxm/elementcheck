@@ -5,8 +5,8 @@ type: software
 version: 1.0.0
 date-released: 2026-08-25
 license: MIT
-repository-code: "https://github.com/gudehhh666/elementcheck"
-url: "https://github.com/gudehhh666/elementcheck"
+repository-code: "https://github.com/einwangxm/elementcheck"
+url: "https://github.com/einwangxm/elementcheck"
 authors:
   - given-names: Xinming
     family-names: Wang
@@ -24,15 +24,19 @@ authors:
     family-names: Hu
   - given-names: Yulong
     family-names: Chen
-  - given-names: Xu-Yao
-    family-names: Zhang
   - given-names: Cheng-Lin
     family-names: Liu
+  - given-names: Xu-Yao
+    family-names: Zhang
 preferred-citation:
   type: conference-paper
   title: "ElementCheck: Complexity-Aware Long-Form Text Factuality Evaluation via Sentence Elements"
   year: 2026
-  url: "https://github.com/gudehhh666/elementcheck"
+  collection-title: "Findings of the Association for Computational Linguistics: EMNLP 2026"
+  start: 18336
+  end: 18363
+  doi: "10.18653/2026.findings-emnlp.868"
+  url: "https://aclanthology.org/2026.findings-emnlp.868/"
   authors:
     - given-names: Xinming
       family-names: Wang
@@ -50,7 +54,7 @@ preferred-citation:
       family-names: Hu
     - given-names: Yulong
       family-names: Chen
-    - given-names: Xu-Yao
-      family-names: Zhang
     - given-names: Cheng-Lin
       family-names: Liu
+    - given-names: Xu-Yao
+      family-names: Zhang
